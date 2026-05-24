@@ -573,19 +573,34 @@
   }
 
   function canFitInner(inner, dims){
-    const p = [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
-    for(const perm of p){
-      if(dims[perm[0]] <= inner[0] && dims[perm[1]] <= inner[1] && dims[perm[2]] <= inner[2]) return true;
-    }
-    return false;
+    // 컨테이너 실무 기준 보정:
+    // Length/Width는 바닥면에서 회전 가능하지만, Height는 세워서 적재되는 최종 포장 높이로 판단합니다.
+    // 예: 높이 298cm 입력 시 20FT/40FT/40HC 내부 높이를 초과하면 반드시 높이 초과로 표시되어야 합니다.
+    const [L, W, H] = dims;
+    const [innerL, innerW, innerH] = inner;
+    if(H > innerH) return false;
+    return (L <= innerL && W <= innerW) || (W <= innerL && L <= innerW);
   }
   function canPassDoor(door, dims){
-    const pairs = [[0,1],[0,2],[1,2]];
-    for(const [i,j] of pairs){
-      const a = dims[i], b = dims[j];
-      if((a <= door[0] && b <= door[1]) || (a <= door[1] && b <= door[0])) return true;
-    }
-    return false;
+    // 도어 통과 역시 화물 높이를 컨테이너 도어 높이와 직접 비교합니다.
+    // 가로/세로는 회전 가능하지만 높이는 눕혀서 통과하는 것으로 자동 판단하지 않습니다.
+    const [L, W, H] = dims;
+    const [doorW, doorH] = door;
+    if(H > doorH) return false;
+    return L <= doorW || W <= doorW;
+  }
+  function fitIssueMessage(spec, dims){
+    const [L, W, H] = dims;
+    const [innerL, innerW, innerH] = spec.inner;
+    const [doorW, doorH] = spec.door;
+    const issues = [];
+    if(H > innerH) issues.push(`내부 높이 초과 (${format(H/10,1)}cm > ${format(innerH/10,1)}cm)`);
+    if(H > doorH) issues.push(`도어 높이 초과 (${format(H/10,1)}cm > ${format(doorH/10,1)}cm)`);
+    const floorOk = (L <= innerL && W <= innerW) || (W <= innerL && L <= innerW);
+    if(!floorOk) issues.push('바닥면 길이·폭 초과');
+    const doorWidthOk = L <= doorW || W <= doorW;
+    if(!doorWidthOk) issues.push('도어 폭 초과');
+    return issues;
   }
   function mm(val, unit){ return (val || 0) * (UNIT_TO_M[unit] || 0) * 1000; }
 
@@ -622,9 +637,11 @@
       const overM3 = Math.max(0, totalM3 - capacity);
       const spec = CONTAINER_SPECS[idx];
       let failInner = false, failDoor = false;
+      const issueSet = new Set();
       for(const dims of boxes){
         if(!canFitInner(spec.inner, dims)) failInner = true;
         if(!canPassDoor(spec.door, dims)) failDoor = true;
+        fitIssueMessage(spec, dims).forEach(msg => issueSet.add(msg));
       }
       const hasIssue = overM3 > 0 || failInner || failDoor;
       bar.classList.toggle('over', hasIssue);
@@ -645,7 +662,8 @@
 
       if(failInner || failDoor){
         fit.classList.remove('hidden');
-        fit.textContent = failInner && failDoor ? '사이즈 초과: 내부치수 및 도어 통과 불가' : failInner ? '사이즈 초과: 내부치수 불가' : '도어 통과 불가';
+        const issues = [...issueSet];
+        fit.textContent = issues.length ? `사이즈 초과: ${issues.slice(0, 3).join(' · ')}` : '사이즈 초과: 내부치수 또는 도어 통과 불가';
       } else {
         fit.classList.add('hidden');
         fit.textContent = '';
