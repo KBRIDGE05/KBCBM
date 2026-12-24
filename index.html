@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>케이브릿지 CBM 계산기 | 컨테이너 적재 부피 자동 계산</title>
-  <meta name="description" content="케이브릿지 CBM 계산기. 화물 규격, 중량, 수량을 입력하면 총 CBM, 항공 산출중량, 해상 톤측정, 컨테이너 적재율을 자동 계산합니다." />
+  <meta name="description" content="케이브릿지 CBM 계산기. 화물 규격, 중량, 수량을 입력하면 총 CBM, 항공 산출중량, 해상 LCL W/M(RT), 컨테이너 적재율을 자동 계산합니다." />
   <link rel="stylesheet" href="https://cdn.tradlinx.com/fonts/pretendard/pretendard-dynamic-subset.min.css" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
@@ -105,6 +105,9 @@
     .summary-label{font-size:12px;color:var(--kb-blue);font-weight:950;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;}
     .label-icon{width:30px;height:30px;display:grid;place-items:center;background:#fff;border:1px solid #c9dff5;color:var(--kb-blue);}
     .summary-value{margin-top:8px;font-size:28px;line-height:1.05;font-weight:950;letter-spacing:-.055em;color:var(--kb-navy);}
+    .container-note.hidden{display:none;}
+    .summary-value small{font-size:.52em;letter-spacing:0;font-weight:800;}
+    #inputWarning{color:#b42318;font-weight:800;}
     .summary-sub{margin-top:7px;color:var(--kb-gray);font-size:12px;line-height:1.45;word-break:keep-all;}
 
     .container-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
@@ -309,7 +312,7 @@
         <div class="kb-eyebrow">📦 CBM · 항공 C/W · 해상 W/M 자동 계산</div>
         <h1>화물 부피와 컨테이너 적재율,<br />한 화면에서 빠르게 확인하세요.</h1>
         <p class="kb-hero-copy">
-          최종 포장 규격, 중량, 수량을 입력하면 총 CBM과 항공 산출중량, 해상 톤측정, 컨테이너 용적 대비 적재율까지 자동으로 계산됩니다.
+          최종 포장 규격, 중량, 수량을 입력하면 총 CBM과 항공 산출중량, 해상 LCL W/M(RT), 컨테이너 용적 대비 적재율까지 자동으로 계산됩니다.
         </p>
         <div class="kb-hero-actions">
           <a href="#calculator" class="btn btn-primary">CBM 계산하기</a>
@@ -326,7 +329,7 @@
         <div class="kb-route-box">
           <div class="kb-route-item"><div class="kb-icon">📏</div><div><strong>규격 입력</strong><span>가로·세로·높이와 단위를 선택해 박스별 CBM을 계산합니다.</span></div></div>
           <div class="kb-route-item"><div class="kb-icon">⚖️</div><div><strong>중량 반영</strong><span>수량과 실중량을 반영해 총 중량과 항공 산출중량을 비교합니다.</span></div></div>
-          <div class="kb-route-item"><div class="kb-icon">🚢</div><div><strong>해상 W/M 확인</strong><span>해상 운임 검토에 필요한 CBM × 1,000 기준 톤측정을 표시합니다.</span></div></div>
+          <div class="kb-route-item"><div class="kb-icon">🚢</div><div><strong>해상 W/M 확인</strong><span>총 CBM과 총 실중량(톤)을 비교해 큰 값을 운임톤(RT)으로 표시합니다.</span></div></div>
           <div class="kb-route-item"><div class="kb-icon">🚚</div><div><strong>컨테이너 적재율</strong><span>20FT, 40FT, 40HC 기준 적재 여유와 초과 여부를 보여줍니다.</span></div></div>
         </div>
       </aside>
@@ -366,7 +369,7 @@
               <th>세로 (Width)</th>
               <th>높이 (Height)</th>
               <th>단위</th>
-              <th>중량 (kg)</th>
+              <th>개당 G.W. (kg)</th>
               <th>수량</th>
               <th>개당 CBM</th>
               <th>합계 CBM</th>
@@ -376,43 +379,45 @@
           <tbody id="rows"></tbody>
         </table>
       </div>
-      <p class="table-tip">Tip. 실제 선적 기준의 최종 포장 규격으로 입력하면 더 정확합니다. 입력 단위를 바꾸면 CBM이 자동으로 다시 계산됩니다.</p>
+      <p class="table-tip">Tip. 최종 포장 외경과 포장 1개당 총중량(G.W., 포장재 포함)을 입력하세요. 같은 규격·중량의 포장은 수량으로 합산합니다. 수량은 양의 정수입니다. 입력 단위를 바꾸면 CBM이 자동으로 다시 계산됩니다.</p>
     </section>
 
     <section class="mt-6">
       <div class="kb-section-title">
         <div>
           <h2>계산 요약</h2>
-          <p>총 부피, 총 중량, 항공 산출중량, 해상 톤측정을 한눈에 확인하세요.</p>
+          <p>실제 부피, 실중량, 항공 산출중량, 해상 LCL 운임톤을 단위별로 확인하세요.</p>
         </div>
       </div>
       <div class="summary-grid">
         <div class="summary-card">
           <p class="summary-label"><span class="label-icon">㎥</span>총 CBM</p>
-          <p id="totalCbm" class="summary-value">0</p>
+          <p class="summary-value"><span id="totalCbm">0</span> <small>m³</small></p>
         </div>
         <div class="summary-card">
-          <p class="summary-label"><span class="label-icon">kg</span>총 중량</p>
-          <p id="totalWeight" class="summary-value">0</p>
+          <p class="summary-label"><span class="label-icon">kg</span>총 실중량 (G.W.)</p>
+          <p class="summary-value"><span id="totalWeight">0</span> <small>kg</small></p>
         </div>
         <div class="summary-card">
           <p class="summary-label"><span class="label-icon">✈</span>항공 산출중량 C/W</p>
-          <p id="airVol" class="summary-value">0</p>
+          <p class="summary-value"><span id="airVol">0</span> <small>kg</small></p>
           <p class="summary-sub">실중량 <span id="airActualW">0</span> kg · 부피중량 <span id="airVolOnly">0</span> kg (÷ <span id="airFactorLabel">6000</span>)</p>
         </div>
         <div class="summary-card">
-          <p class="summary-label"><span class="label-icon">🚢</span>해상 톤측정</p>
-          <p id="seaWm" class="summary-value">0</p>
-          <p class="summary-sub">해상 실무 참고 기준: Σ m³ × 1,000</p>
+          <p class="summary-label"><span class="label-icon">🚢</span>해상 LCL W/M</p>
+          <p class="summary-value"><span id="seaWm">0</span> <small>RT</small></p>
+          <p class="summary-sub">Weight <span id="seaWeightT">0</span> t · Measurement <span id="seaMeasure">0</span> m³<br>적용 기준: <strong id="seaBasis">—</strong></p>
         </div>
       </div>
+      <p id="inputWarning" class="table-tip" role="status" hidden></p>
+      <p class="table-tip">해상 LCL W/M: Weight(총 kg ÷ 1,000)와 Measurement(총 CBM) 중 큰 값을 운임톤(Revenue Ton, RT)으로 산정합니다. 일반적인 1:1 기준의 참고값이며, 최저 운임톤·올림 단위·고밀도 화물·현지 비용 등 별도 운송사 및 견적 조건은 반영하지 않습니다.</p>
     </section>
 
     <section class="mt-6 card p-5 md:p-6">
       <div class="kb-section-title">
         <div>
           <h2>컨테이너 용적 대비 적재율</h2>
-          <p>입력한 총 CBM을 기준으로 20FT, 40FT, 40HC 적재 여유를 비교합니다.</p>
+          <p>총 CBM을 기준으로 20FT, 40FT, 40HC 용적 사용률을 비교하고, 대표 최대 적재중량 및 개별 포장 치수 초과도 확인합니다.</p>
         </div>
       </div>
       <div id="containerCards" class="container-grid"></div>
@@ -451,7 +456,8 @@
         <ul class="guide-list">
           <li>컨테이너 규격은 선사, 장비 상태, 제조사에 따라 일부 차이가 있을 수 있습니다.</li>
           <li>실제 적재 가능 여부는 화물 형태, 팔레트 규격, 고박 방식, 중량 배분까지 함께 검토해야 합니다.</li>
-          <li>항공 산출중량은 선택한 부피중량 규정에 따라 참고용으로 계산됩니다.</li>
+          <li>항공 산출중량(C/W)은 총 실중량과 부피중량(총 CBM × 1,000,000 ÷ 6,000 또는 5,000) 중 큰 값입니다. 운송사별 올림·최저중량 등은 별도 적용됩니다.</li>
+          <li>컨테이너 사용률과 필요 대수는 단순 용적 기준의 참고값이며 실제 적재 계획이 아닙니다. 개별 포장 통과, 최대 적재중량, 도로 제한 및 고박 조건을 별도 확인하세요.</li>
         </ul>
       </div>
     </section>
@@ -463,7 +469,7 @@
 (function(){
   const UNIT_TO_M = { mm: 0.001, cm: 0.01, m: 1, inch: 0.0254 };
   const format = (n, d=3) => Number(n).toLocaleString(undefined, { maximumFractionDigits: d });
-  const clampPos = (v) => isNaN(v) || v < 0 ? 0 : v;
+  const clampPos = (v) => Number.isFinite(v) && v >= 0 ? v : 0;
 
   const rowsTbody = document.getElementById('rows');
   const addRowBtn = document.getElementById('addRowBtn');
@@ -474,6 +480,10 @@
   const airActualWEl = document.getElementById('airActualW');
   const airVolOnlyEl = document.getElementById('airVolOnly');
   const seaWmEl = document.getElementById('seaWm');
+  const seaWeightTEl = document.getElementById('seaWeightT');
+  const seaMeasureEl = document.getElementById('seaMeasure');
+  const seaBasisEl = document.getElementById('seaBasis');
+  const inputWarningEl = document.getElementById('inputWarning');
   const airFactorLabel = document.getElementById('airFactorLabel');
   const yearEl = document.getElementById('year');
   yearEl.textContent = new Date().getFullYear();
@@ -488,9 +498,9 @@
   });
 
   const CONTAINERS = [
-    { name: "20'FT", cubic: 33.2, icon:'🚚' },
-    { name: "40'FT", cubic: 67.6, icon:'🚛' },
-    { name: "40'HC", cubic: 76.3, icon:'📦' },
+    { name: "20'FT", cubic: 33.2, payload: 28280, icon:'🚚' },
+    { name: "40'FT", cubic: 67.6, payload: 28900, icon:'🚛' },
+    { name: "40'HC", cubic: 76.3, payload: 28700, icon:'📦' },
   ];
 
   const CONTAINER_SPECS = [
@@ -513,10 +523,13 @@
       <div class="container-label" id="label-${idx}">0 / ${c.cubic} m³ (0%)</div>
       <div class="container-note hidden" id="note-${idx}"></div>
       <div class="container-note hidden" id="fit-${idx}"></div>
+      <div class="container-note hidden" id="weight-${idx}"></div>
     `;
     containerCardsWrap.appendChild(card);
     containerBars.push({
       capacity: c.cubic,
+      payload: c.payload,
+      weightNote: card.querySelector('#weight-'+idx),
       bar: card.querySelector('#bar-'+idx),
       label: card.querySelector('#label-'+idx),
       note: card.querySelector('#note-'+idx),
@@ -532,8 +545,8 @@
       <td data-label="세로 (Width)"><input type="number" inputmode="decimal" step="0.01" min="0" class="input" aria-label="세로"></td>
       <td data-label="높이 (Height)"><input type="number" inputmode="decimal" step="0.01" min="0" class="input" aria-label="높이"></td>
       <td data-label="단위"><select class="select" aria-label="단위"><option value="mm">mm</option><option value="cm" selected>cm</option><option value="m">m</option><option value="inch">inch</option></select></td>
-      <td data-label="중량 (kg)"><input type="number" inputmode="decimal" step="0.01" min="0" class="input" aria-label="중량"></td>
-      <td data-label="수량"><input type="number" inputmode="numeric" step="1" min="0" class="input" aria-label="수량"></td>
+      <td data-label="개당 G.W. (kg)"><input type="number" inputmode="decimal" step="0.01" min="0" class="input" aria-label="개당 총중량 kg"></td>
+      <td data-label="수량"><input type="number" inputmode="numeric" step="1" min="1" class="input" aria-label="수량"></td>
       <td class="result-cell" data-label="개당 CBM">0</td>
       <td class="result-cell" data-label="합계 CBM">0</td>
       <td data-label="삭제"><button type="button" class="btn btn-danger">삭제</button></td>
@@ -568,8 +581,11 @@
     const W = clampPos(parseFloat(inputs[1].value));
     const H = clampPos(parseFloat(inputs[2].value));
     const weight = clampPos(parseFloat(inputs[3].value));
-    const qty = clampPos(parseInt(inputs[4].value || '0', 10));
-    return { L, W, H, unit, weight, qty };
+    const rawQty = Number(inputs[4].value);
+    const qty = Number.isSafeInteger(rawQty) && rawQty > 0 ? rawQty : 0;
+    const active = [...inputs].some(el => el.value !== '' || el.validity.badInput);
+    const incomplete = active && (L <= 0 || W <= 0 || H <= 0 || weight <= 0 || qty <= 0);
+    return { L, W, H, unit, weight, qty, incomplete };
   }
 
   function canFitInner(inner, dims){
@@ -605,11 +621,12 @@
   function mm(val, unit){ return (val || 0) * (UNIT_TO_M[unit] || 0) * 1000; }
 
   function compute(){
-    let totalM3 = 0, totalKg = 0;
+    let totalM3 = 0, totalKg = 0, incompleteRows = 0;
     const boxes = [];
 
     [...rowsTbody.children].forEach(tr => {
-      const { L, W, H, unit, weight, qty } = rowValues(tr);
+      const { L, W, H, unit, weight, qty, incomplete } = rowValues(tr);
+      if(incomplete) incompleteRows++;
       const f = UNIT_TO_M[unit] || 0;
       const perM3 = (L*f) * (W*f) * (H*f);
       const lineM3 = perM3 * (qty || 0);
@@ -624,13 +641,24 @@
     totalWeightEl.textContent = format(totalKg, 1);
     const airVol = (totalM3 * 1000000) / (airDimFactor || 6000);
     const airCw = Math.max(totalKg, airVol);
-    const seaWm = totalM3 * 1000;
+    // Standard LCL W/M: one metric tonne of actual weight or one cubic metre.
+    // Compare shipment totals, before display rounding and without a tariff minimum.
+    const seaWeightT = totalKg / 1000;
+    const seaMeasure = totalM3;
+    const seaWm = Math.max(seaWeightT, seaMeasure);
+    const equalBasis = Math.abs(seaWeightT - seaMeasure) <= 1e-12 * Math.max(1, seaWm);
+    const seaBasis = seaWm === 0 ? '—' : equalBasis ? '동일 (W = M)' : seaWeightT > seaMeasure ? '중량 (W)' : '부피 (M)';
     airVolEl.textContent = format(airCw, 1);
     airActualWEl.textContent = format(totalKg, 1);
     airVolOnlyEl.textContent = format(airVol, 1);
-    seaWmEl.textContent = format(seaWm, 1);
+    seaWmEl.textContent = format(seaWm, 4);
+    seaWeightTEl.textContent = format(seaWeightT, 4);
+    seaMeasureEl.textContent = format(seaMeasure, 4);
+    seaBasisEl.textContent = incompleteRows ? '입력 확인 필요' : seaBasis;
+    inputWarningEl.hidden = incompleteRows === 0;
+    inputWarningEl.textContent = incompleteRows ? `미완성 또는 잘못된 입력 ${incompleteRows}행: 규격·개당 G.W.·수량(양의 정수)을 확인하세요. 현재 모든 계산값은 입력된 정보만 반영한 잠정값입니다.` : '';
 
-    containerBars.forEach(({capacity, bar, label, note, fit}, idx)=>{
+    containerBars.forEach(({capacity, payload, weightNote, bar, label, note, fit}, idx)=>{
       const pctRaw = capacity > 0 ? (totalM3 / capacity) * 100 : 0;
       const pctClamped = Math.min(100, Math.max(0, pctRaw));
       bar.style.width = pctClamped + '%';
@@ -643,7 +671,12 @@
         if(!canPassDoor(spec.door, dims)) failDoor = true;
         fitIssueMessage(spec, dims).forEach(msg => issueSet.add(msg));
       }
-      const hasIssue = overM3 > 0 || failInner || failDoor;
+      const overKg = Math.max(0, totalKg - payload);
+      weightNote.classList.toggle('hidden', overKg <= 0);
+      weightNote.textContent = overKg > 0
+        ? `대표 최대 적재중량 초과: ${format(totalKg, 1)} / ${format(payload, 1)} kg (초과 ${format(overKg, 1)} kg)`
+        : '';
+      const hasIssue = overM3 > 0 || failInner || failDoor || overKg > 0;
       bar.classList.toggle('over', hasIssue);
       label.textContent = overM3 > 0
         ? `${format(totalM3, 3)} / ${capacity} m³ (${format(pctRaw, 1)}%) · 초과 ${format(overM3, 3)} m³`
@@ -654,7 +687,7 @@
         const lastFill = totalM3 - capacity * (needed - 1);
         const lastPct = Math.min(100, (lastFill / capacity) * 100);
         note.classList.remove('hidden');
-        note.innerHTML = `컨테이너 추가 필요 · 최소 <b>${needed}</b>대 권장 (마지막 예상 적재 ${format(lastFill, 3)} m³, ${format(lastPct, 1)}%)`;
+        note.innerHTML = `단순 용적 기준 최소 <b>${needed}</b>대 (마지막 계산상 적재 ${format(lastFill, 3)} m³, ${format(lastPct, 1)}%)`;
       } else {
         note.classList.add('hidden');
         note.textContent = '';
